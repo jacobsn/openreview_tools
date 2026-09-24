@@ -1,0 +1,19 @@
+[project]
+name = "openreview-tools"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Nathan Jacobs", email = "jacobsn@wustl.edu" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "openreview-py>=2.6.3",
+    "python-dotenv>=1.2.3",
+]
+
+[project.scripts]
+openreview-tools = "openreview_tools:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
