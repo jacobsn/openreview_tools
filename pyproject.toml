@@ -1,10 +1,11 @@
 [project]
 name = "openreview-tools"
 version = "0.1.0"
-description = "Add your description here"
+description = "Command-line tools for automating OpenReview chores"
 authors = [
     { name = "Nathan Jacobs", email = "jacobsn@wustl.edu" }
 ]
+license = "MIT"
 requires-python = ">=3.14"
 dependencies = [
     "openreview-py>=2.6.3",
