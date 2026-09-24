@@ -92,6 +92,19 @@ def find_expertise_groups(client, profile_id):
     return sorted(inv_id[:-suffix_len] for inv_id in found_ids)
 
 
+def fetch_title(head_id, v2_client, v1_client):
+    """Look up a paper's title by note id. Older notes only exist in the v1
+    API, so fall back to that client if the v2 lookup 404s."""
+    for c in (v2_client, v1_client):
+        try:
+            note = c.get_note(head_id)
+        except openreview.OpenReviewException:
+            continue
+        title_field = note.content.get("title")
+        return title_field.get("value") if isinstance(title_field, dict) else title_field
+    return None
+
+
 def choose_group(groups, label):
     print(f"\n{label}:")
     for i, g in enumerate(groups, 1):
@@ -176,8 +189,11 @@ def main():
     print(f"Found {len(expertise_edges)} unique excluded paper(s) to transfer to: {to_invitation}")
 
     if args.dry_run:
+        v1_client = openreview.Client(baseurl="https://api.openreview.net", token=client.token)
         for edge in expertise_edges:
-            print(f"  would exclude head={edge.head}")
+            title = fetch_title(edge.head, client, v1_client)
+            suffix = f" - {title}" if title else " (title unavailable)"
+            print(f"  would exclude head={edge.head}{suffix}")
         print("Dry run only, nothing was posted.")
         return
 
