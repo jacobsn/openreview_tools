@@ -27,6 +27,7 @@ group naming), you can specify it directly, skipping the lookup:
 import argparse
 import getpass
 import os
+import re
 import sys
 
 import openreview
@@ -34,6 +35,10 @@ from dotenv import load_dotenv
 from openreview.api import OpenReviewClient
 
 ROLE_GROUP_SUFFIXES = ("/Reviewers", "/Area_Chairs", "/Senior_Area_Chairs", "/Program_Committee")
+# Per-submission assignment groups (e.g. ".../Submission862/Reviewers") also end
+# with a role suffix, but aren't venue-level expertise selection groups.
+PER_SUBMISSION_SEGMENT = re.compile(r"/(Submission|Paper)\d+/")
+INVITATION_BATCH_SIZE = 50
 
 
 def parse_args():
@@ -55,15 +60,28 @@ def get_client():
 
 def find_expertise_groups(client, profile_id):
     """Find venue role-groups (Reviewers/Area_Chairs/...) this profile belongs
-    to that have an active Expertise Selection task."""
+    to that have an Expertise Selection task, past or present."""
     groups = client.get_groups(member=profile_id)
-    candidates = [g.id for g in groups if g.id.endswith(ROLE_GROUP_SUFFIXES)]
+    candidates = [
+        g.id
+        for g in groups
+        if g.id.endswith(ROLE_GROUP_SUFFIXES) and not PER_SUBMISSION_SEGMENT.search(g.id)
+    ]
     if not candidates:
         return []
+
     invitation_ids = [f"{group_id}/-/Expertise_Selection" for group_id in candidates]
-    invitations = client.get_invitations(ids=",".join(invitation_ids))
+    found_ids = set()
+    for i in range(0, len(invitation_ids), INVITATION_BATCH_SIZE):
+        batch = invitation_ids[i : i + INVITATION_BATCH_SIZE]
+        ids_param = ",".join(batch)
+        # The invitation window may have closed even though its exclusion edges
+        # are still readable/postable, so check both expired and non-expired.
+        for expired in (False, True):
+            found_ids.update(inv.id for inv in client.get_invitations(ids=ids_param, expired=expired))
+
     suffix_len = len("/-/Expertise_Selection")
-    return sorted(inv.id[:-suffix_len] for inv in invitations)
+    return sorted(inv_id[:-suffix_len] for inv_id in found_ids)
 
 
 def choose_group(groups, label):
@@ -81,7 +99,7 @@ def main():
     args = parse_args()
     client = get_client()
 
-    profile_id = args.profile_id or client.get_profile().id
+    profile_id = args.profile_id or client.profile.id
     print(f"Using profile: {profile_id}")
 
     from_group = args.from_venue
