@@ -5,10 +5,9 @@ Based on:
 https://docs.openreview.net/getting-started/frequently-asked-questions/can-i-automatically-transfer-my-expertise-selection-to-another-venue
 
 Credentials are read from a `.env` file (see .env.example) or environment
-variables. Supported variables:
-    OPENREVIEW_USERNAME / OPENREVIEW_PASSWORD   (email + password login)
-    OPENREVIEW_API_KEY                          (used instead of a password)
-Any not set in the environment will be prompted for interactively.
+variables: OPENREVIEW_USERNAME / OPENREVIEW_PASSWORD. OpenReview has no
+self-service API key, so this is email + password (whatever isn't set in
+the environment will be prompted for interactively).
 
 By default the script auto-detects your profile and finds all venues where
 you have an Expertise Selection task, then lets you pick the source and
@@ -48,10 +47,6 @@ def parse_args():
 
 def get_client():
     load_dotenv()
-
-    api_key = os.environ.get("OPENREVIEW_API_KEY")
-    if api_key:
-        return OpenReviewClient(baseurl="https://api2.openreview.net", token=api_key)
 
     username = os.environ.get("OPENREVIEW_USERNAME") or input("OpenReview username/email: ")
     password = os.environ.get("OPENREVIEW_PASSWORD") or getpass.getpass("OpenReview password: ")
