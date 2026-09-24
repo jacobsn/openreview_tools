@@ -15,6 +15,10 @@ destination interactively:
 
     uv run transfer_expertise.py
 
+The source picker also offers "All previous venues", which unions the
+excluded papers across every detected venue (deduplicated) before posting
+to the destination. Pass --from-all to select that non-interactively.
+
 Add --dry-run to preview the edges that would be created without posting
 them. If auto-detection doesn't find the right venue/group (e.g. unusual
 group naming), you can specify it directly, skipping the lookup:
@@ -45,9 +49,13 @@ def parse_args():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--profile-id", help="Your OpenReview tilde ID, e.g. ~First_Last1 (auto-detected if omitted)")
     parser.add_argument("--from-venue", help="Source role-group id, e.g. ICML.cc/2025/Conference/Reviewers (skips interactive lookup)")
+    parser.add_argument("--from-all", action="store_true", help="Union exclusions from every detected venue instead of one source (skips interactive source lookup)")
     parser.add_argument("--to-venue", help="Destination role-group id, e.g. NeurIPS.cc/2025/Conference/Reviewers (skips interactive lookup)")
     parser.add_argument("--dry-run", action="store_true", help="List edges that would be transferred, but don't post them")
-    return parser.parse_args()
+    args = parser.parse_args()
+    if args.from_venue and args.from_all:
+        parser.error("--from-venue and --from-all are mutually exclusive")
+    return args
 
 
 def get_client():
@@ -95,6 +103,22 @@ def choose_group(groups, label):
         print("Invalid selection, try again.")
 
 
+ALL_VENUES = object()  # sentinel: union exclusions across every detected venue
+
+
+def choose_source_group(groups):
+    print("\nSource venue (transfer FROM):")
+    print("  0. [All previous venues] union of exclusions from every venue below")
+    for i, g in enumerate(groups, 1):
+        print(f"  {i}. {g}")
+    while True:
+        choice = input(f"Select source venue [0-{len(groups)}]: ").strip()
+        if choice.isdigit() and 0 <= int(choice) <= len(groups):
+            index = int(choice)
+            return ALL_VENUES if index == 0 else groups[index - 1]
+        print("Invalid selection, try again.")
+
+
 def main():
     args = parse_args()
     client = get_client()
@@ -104,8 +128,10 @@ def main():
 
     from_group = args.from_venue
     to_group = args.to_venue
+    from_all = args.from_all
 
-    if not from_group or not to_group:
+    groups = None
+    if from_all or not from_group or not to_group:
         print("Looking up venues with an Expertise Selection task for this profile...")
         groups = find_expertise_groups(client, profile_id)
         if len(groups) < 2:
@@ -113,23 +139,41 @@ def main():
                 "Found fewer than 2 venues with an Expertise Selection task for this profile.\n"
                 "Pass --from-venue and --to-venue explicitly, e.g. --from-venue Venue.cc/2025/Conference/Reviewers"
             )
-        if not from_group:
-            from_group = choose_group(groups, "Source venue (transfer FROM)")
-        if not to_group:
-            remaining = [g for g in groups if g != from_group]
-            to_group = choose_group(remaining, "Destination venue (transfer TO)")
 
-    from_invitation = f"{from_group}/-/Expertise_Selection"
+    if from_all:
+        source_groups = groups
+    elif from_group:
+        source_groups = [from_group]
+    else:
+        selection = choose_source_group(groups)
+        if selection is ALL_VENUES:
+            from_all = True
+            source_groups = groups
+        else:
+            from_group = selection
+            source_groups = [from_group]
+
+    if not to_group:
+        remaining = groups if from_all else [g for g in groups if g not in source_groups]
+        to_group = choose_group(remaining, "Destination venue (transfer TO)")
+
+    source_groups = [g for g in source_groups if g != to_group]
     to_invitation = f"{to_group}/-/Expertise_Selection"
 
-    print(f"Fetching exclusion edges from: {from_invitation}")
-    expertise_edges = client.get_all_edges(invitation=from_invitation, tail=profile_id)
+    edges_by_head = {}
+    for src in source_groups:
+        from_invitation = f"{src}/-/Expertise_Selection"
+        print(f"Fetching exclusion edges from: {from_invitation}")
+        for edge in client.get_all_edges(invitation=from_invitation, tail=profile_id):
+            edges_by_head[edge.head] = edge
+
+    expertise_edges = list(edges_by_head.values())
 
     if not expertise_edges:
-        print("No expertise selection edges found for this profile on the source venue. Nothing to transfer.")
+        print("No expertise selection edges found for this profile on the source venue(s). Nothing to transfer.")
         return
 
-    print(f"Found {len(expertise_edges)} excluded paper(s) to transfer to: {to_invitation}")
+    print(f"Found {len(expertise_edges)} unique excluded paper(s) to transfer to: {to_invitation}")
 
     if args.dry_run:
         for edge in expertise_edges:
