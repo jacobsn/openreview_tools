@@ -61,7 +61,7 @@ def get_client():
 def find_expertise_groups(client, profile_id):
     """Find venue role-groups (Reviewers/Area_Chairs/...) this profile belongs
     to that have an Expertise Selection task, past or present."""
-    groups = client.get_groups(member=profile_id)
+    groups = client.get_all_groups(member=profile_id)
     candidates = [
         g.id
         for g in groups
