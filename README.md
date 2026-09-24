@@ -20,9 +20,7 @@ More tools may be added here over time as separate scripts.
    OPENREVIEW_USERNAME=you@example.com
    OPENREVIEW_PASSWORD=your-password
    ```
-   OpenReview has no self-service API key, so this is your normal login
-   email + password. `.env` is gitignored and only read locally — never
-   commit it.
+   `.env` is gitignored and only read locally — never commit it.
 3. Run a tool, e.g.:
    ```bash
    uv run transfer_expertise.py --dry-run
