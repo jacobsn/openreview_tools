@@ -173,7 +173,7 @@ wheels = [
 [[package]]
 name = "openreview-tools"
 version = "0.1.0"
-source = { editable = "." }
+source = { virtual = "." }
 dependencies = [
     { name = "openreview-py" },
     { name = "python-dotenv" },
