@@ -6,6 +6,12 @@ Small command-line tools for automating OpenReview chores. Currently includes:
   exclusion) choices from one OpenReview venue to another, or unions
   exclusions across every venue you've configured. See the script's
   docstring (`uv run transfer_expertise.py --help`) for usage.
+- **`pull_my_paper_reviews.py`** — strictly read-only, author-scoped script
+  that idempotently pulls reviews, meta-reviews, decisions, and rebuttals for
+  submissions where your profile appears in `content.authorids` (never querying
+  reviewer/AC assignments) into a local gitignored directory (`reviews_cache/`
+  by default, `chmod 700`/`600`). Supports `--dry-run`, `--env-file`, `--out`,
+  `--refresh`, and `--public-only`.
 
 More tools may be added here over time as separate scripts.
 
