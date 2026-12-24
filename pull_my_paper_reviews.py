@@ -199,22 +199,26 @@ def _get_clients(args: argparse.Namespace) -> tuple[OpenReviewClient, openreview
     v1 = None
     if not args.no_v1:
         try:
-            v1 = openreview.Client(baseurl=API_V1_URL, username=username, password=password)
+            v1 = openreview.Client(baseurl=API_V1_URL, token=v2.token)
         except openreview.OpenReviewException as exc:
-            print(f"[warn] API v1 login skipped ({exc}); continuing with API v2 only.")
+            print(f"[warn] API v1 client skipped ({exc}); continuing with API v2 only.")
 
-    author_id = args.author_id
-    if not author_id:
-        profile = v2.get_profile()
-        author_id = profile.id
+    author_id = args.author_id or v2.profile.id
     return v2, v1, author_id
 
 
 def _collect_author_aliases(v2: OpenReviewClient, author_id: str) -> set[str]:
     """Return canonical tilde ID + known profile aliases for strict author verification."""
     aliases = {author_id}
-    try:
-        profile = v2.get_profile(author_id)
+    profile = None
+    if getattr(v2, "profile", None) is not None and getattr(v2.profile, "id", None) == author_id:
+        profile = v2.profile
+    else:
+        try:
+            profile = v2.get_profile(email_or_id=author_id)
+        except openreview.OpenReviewException:
+            profile = None
+    if profile is not None:
         if getattr(profile, "id", None):
             aliases.add(profile.id)
         for name_entry in (profile.content or {}).get("names", []):
@@ -224,8 +228,6 @@ def _collect_author_aliases(v2: OpenReviewClient, author_id: str) -> set[str]:
         for email in (profile.content or {}).get("emails", []):
             if email:
                 aliases.add(email.lower())
-    except openreview.OpenReviewException:
-        pass
     return aliases
 
 
